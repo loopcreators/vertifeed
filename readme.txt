@@ -2,9 +2,9 @@
 Contributors: loopcreators
 Tags: video, gallery, gutenberg, blocks, media
 Requires at least: 6.5
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,9 @@ This plugin is built with `@wordpress/scripts`. To regenerate the compiled files
 2. Fullscreen vertical swipe player opens over the gallery on thumbnail click.
 
 == Changelog ==
+
+= 1.0.2 =
+* Confirmed compatibility with WordPress 7.1.
 
 = 1.0.1 =
 * Updated VertiFeed branding across plugin assets, block icons, and overlay mark.
