@@ -52,23 +52,23 @@ $vertifeed_wrapper_attributes = get_block_wrapper_attributes(
 	<?php else : ?>
 		<video
 			class="vertifeed__backdrop vertifeed__backdrop--video"
-			src="<?php echo esc_url( $vertifeed_video_url ); ?>#t=0.1"
+			data-src="<?php echo esc_url( $vertifeed_video_url ); ?>#t=0.1"
 			muted
 			playsinline
-			preload="metadata"
+			preload="none"
 			tabindex="-1"
 			aria-hidden="true"
 		></video>
 	<?php endif; ?>
 	<video
 		class="vertifeed__video"
-		src="<?php echo esc_url( $vertifeed_video_url ); ?>"
+		data-src="<?php echo esc_url( $vertifeed_video_url ); ?>"
 		<?php if ( $vertifeed_poster_url ) : ?>
 			poster="<?php echo esc_url( $vertifeed_poster_url ); ?>"
 		<?php endif; ?>
 		playsinline
 		muted
-		preload="metadata"
+		preload="none"
 		data-wp-on--click="actions.togglePlay"
 	></video>
 

@@ -20,6 +20,13 @@ $vertifeed_loop_feed        = isset( $attributes['loopFeed'] ) ? (bool) $attribu
 $vertifeed_show_progress    = isset( $attributes['showProgress'] ) ? (bool) $attributes['showProgress'] : true;
 $vertifeed_show_mute_toggle = isset( $attributes['showMuteToggle'] ) ? (bool) $attributes['showMuteToggle'] : true;
 $vertifeed_show_branding    = isset( $attributes['showBranding'] ) ? (bool) $attributes['showBranding'] : false;
+$vertifeed_feed_id = '';
+if ( ! empty( $attributes['feedId'] ) ) {
+	$vertifeed_feed_id = preg_replace( '/[^a-zA-Z0-9]/', '', (string) $attributes['feedId'] );
+	if ( ! is_string( $vertifeed_feed_id ) ) {
+		$vertifeed_feed_id = '';
+	}
+}
 
 // Only allow numeric aspect ratios for the CSS custom property.
 $vertifeed_aspect_css = '9 / 16';
@@ -37,6 +44,17 @@ $vertifeed_style_parts = array(
 
 $vertifeed_inner_blocks = isset( $block->parsed_block['innerBlocks'] ) ? $block->parsed_block['innerBlocks'] : array();
 
+if ( '' === $vertifeed_feed_id ) {
+	$vertifeed_fallback_ids = array();
+	foreach ( $vertifeed_inner_blocks as $vertifeed_inner_for_id ) {
+		$vertifeed_fallback_video = isset( $vertifeed_inner_for_id['attrs']['videoId'] ) ? (int) $vertifeed_inner_for_id['attrs']['videoId'] : 0;
+		if ( $vertifeed_fallback_video ) {
+			$vertifeed_fallback_ids[] = $vertifeed_fallback_video;
+		}
+	}
+	$vertifeed_feed_id = substr( md5( implode( ',', $vertifeed_fallback_ids ) ), 0, 8 );
+}
+
 $vertifeed_align_class = 'vertifeed__gallery--align-left';
 if ( in_array( $vertifeed_tile_alignment, array( 'left', 'center', 'right' ), true ) ) {
 	$vertifeed_align_class = 'vertifeed__gallery--align-' . $vertifeed_tile_alignment;
@@ -46,6 +64,7 @@ $vertifeed_wrapper_attributes = get_block_wrapper_attributes(
 	array(
 		'class'               => 'vertifeed__feed',
 		'style'               => implode( '; ', $vertifeed_style_parts ),
+		'data-vf-id'           => $vertifeed_feed_id,
 		'data-wp-interactive'  => 'vertifeed',
 		'data-wp-context'      => wp_json_encode(
 			array(
@@ -57,7 +76,9 @@ $vertifeed_wrapper_attributes = get_block_wrapper_attributes(
 				'activeIndex'        => 0,
 				'isMuted'            => true,
 				'totalItems'         => 0,
-				'progress'           => '0%',
+				'progressValue'      => 0,
+				'isSeeking'          => false,
+				'isPaused'           => true,
 				'touchStartY'        => 0,
 				'isDragging'         => false,
 				'muteLabel'          => __( 'Mute', 'vertifeed' ),
@@ -179,6 +200,17 @@ $vertifeed_wrapper_attributes = get_block_wrapper_attributes(
 				<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
 			</button>
 
+			<div
+				class="vertifeed__pause-icon"
+				data-wp-bind--hidden="!context.isPaused"
+				aria-hidden="true"
+			>
+				<svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true">
+					<rect x="6" y="5" width="4" height="14" rx="1.2"/>
+					<rect x="14" y="5" width="4" height="14" rx="1.2"/>
+				</svg>
+			</div>
+
 			<?php if ( $vertifeed_show_mute_toggle ) : ?>
 				<button
 					type="button"
@@ -196,7 +228,23 @@ $vertifeed_wrapper_attributes = get_block_wrapper_attributes(
 			<?php endif; ?>
 
 			<?php if ( $vertifeed_show_progress ) : ?>
-				<div class="vertifeed__feed-progress" aria-hidden="true">
+				<div
+					class="vertifeed__feed-progress"
+					role="slider"
+					tabindex="0"
+					aria-valuemin="0"
+					aria-valuemax="100"
+					aria-label="<?php esc_attr_e( 'Seek video', 'vertifeed' ); ?>"
+					data-wp-bind--aria-valuenow="state.progressValue"
+					data-wp-class--is-seeking="context.isSeeking"
+					data-wp-on--pointerdown="actions.onSeekPointerDown"
+					data-wp-on--pointermove="actions.onSeekPointerMove"
+					data-wp-on--pointerup="actions.onSeekPointerUp"
+					data-wp-on--pointercancel="actions.onSeekPointerUp"
+					data-wp-on--keydown="actions.onSeekKeydown"
+					data-wp-on--click="actions.stopEvent"
+					data-wp-on--touchstart="actions.stopPropagation"
+				>
 					<div class="vertifeed__feed-progress-bar" data-wp-style--width="state.progress"></div>
 				</div>
 			<?php endif; ?>

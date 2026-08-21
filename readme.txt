@@ -4,7 +4,7 @@ Tags: video, gallery, gutenberg, blocks, media
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,9 +23,11 @@ VertiFeed adds two Gutenberg blocks for creating vertical swipe video galleries 
 * Responsive gallery grid of poster thumbnails (no autoplay on the page)
 * Fullscreen overlay player opens on click, starting at the chosen video
 * Vertical swipe, scroll, and keyboard navigation; close with Esc or the X button
+* Seekable progress bar; Space or K to play/pause
+* Shareable deep links to a specific video
 * Self-hosted videos from the WordPress Media Library
 * Muted autoplay inside the overlay with tap-to-play/pause
-* Optional captions overlay per video
+* Optional title and description overlay per video
 * Configurable columns, gap, aspect ratio, loop, progress bar, and mute toggle
 * Built with the WordPress Interactivity API and block.json
 
@@ -46,6 +48,10 @@ Any format supported by the WordPress Media Library and the visitor's browser (t
 
 Not in v1. VertiFeed currently supports self-hosted Media Library videos only.
 
+= How do I link to a specific video? =
+
+Opening a video updates the page URL to a hash like `#vf-a1b2c3d4-1` (the number is 1-based). Share that URL to open the same gallery at that video.
+
 == Development ==
 
 Source code and build tools are in the public repository:
@@ -62,6 +68,11 @@ This plugin is built with `@wordpress/scripts`. To regenerate the compiled files
 2. Fullscreen vertical swipe player opens over the gallery on thumbnail click.
 
 == Changelog ==
+
+= 1.1.0 =
+* Lazy-load overlay videos so only the active video and its neighbors fetch.
+* Seekable progress bar; Space and K play/pause.
+* Shareable hash deep links to a specific video.
 
 = 1.0.2 =
 * Confirmed compatibility with WordPress 7.1.

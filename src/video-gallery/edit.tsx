@@ -22,6 +22,7 @@ import {
 import { gallery as galleryIcon } from '@wordpress/icons';
 import { createBlock } from '@wordpress/blocks';
 import { useDispatch, useSelect } from '@wordpress/data';
+import { useEffect } from 'react';
 import type { BlockEditProps, Block } from '@wordpress/blocks';
 import type { GalleryAttributes } from '../types';
 
@@ -90,7 +91,14 @@ export default function Edit( {
 		showProgress,
 		showMuteToggle,
 		showBranding,
+		feedId,
 	} = attributes;
+
+	useEffect( () => {
+		if ( ! feedId ) {
+			setAttributes( { feedId: clientId.slice( 0, 8 ) } );
+		}
+	}, [ feedId, clientId, setAttributes ] );
 
 	const { replaceInnerBlocks, insertBlocks } = useDispatch(
 		blockEditorStore

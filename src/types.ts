@@ -35,6 +35,7 @@ export interface GalleryAttributes {
 	showProgress: boolean;
 	showMuteToggle: boolean;
 	showBranding: boolean;
+	feedId: string;
 	// Satisfies the `Record<string, unknown>` constraint on BlockEditProps.
 	[ key: string ]: unknown;
 }
