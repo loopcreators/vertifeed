@@ -4,13 +4,6 @@
 	"description": "WordPress Gutenberg plugin for vertical swipe video playback",
 	"author": "Loop Creators",
 	"license": "GPL-2.0-or-later",
-	"files": [
-		"build",
-		"includes",
-		"vertifeed.php",
-		"readme.txt",
-		"license.txt"
-	],
 	"scripts": {
 		"build": "wp-scripts build --experimental-modules",
 		"start": "wp-scripts start --experimental-modules",

@@ -4,6 +4,7 @@
 .github
 .cursor
 .cursor/**
+.DS_Store
 .wordpress-org
 .wp-env.json
 node_modules
