@@ -1,10 +1,10 @@
 === VertiFeed - Vertical Media Gallery ===
 Contributors: loopcreators
-Tags: video, gallery, gutenberg, blocks, media
+Tags: video, gallery, gutenberg, vertical, swipe
 Requires at least: 6.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,9 @@ Show Media Library videos as a gallery grid; click a thumbnail to open a fullscr
 
 == Description ==
 
-VertiFeed adds two Gutenberg blocks for creating vertical swipe video galleries on your WordPress site.
+VertiFeed is a short-form vertical video gallery for WordPress. Add 9:16 (or square / 4:5) clips from the Media Library, show them as a thumbnail grid, and let visitors open a fullscreen player they swipe or scroll through.
+
+This is not a TikTok, Instagram, or YouTube embed. Videos stay on your site. Use it when you want that short-form, swipe-between-clips experience with files you host yourself.
 
 **VertiFeed Gallery** — A container block that displays videos as a responsive gallery grid of poster thumbnails. Clicking a thumbnail opens a fullscreen overlay with a vertical swipe video player.
 
@@ -20,7 +22,7 @@ VertiFeed adds two Gutenberg blocks for creating vertical swipe video galleries 
 
 = Features =
 
-* Responsive gallery grid of poster thumbnails (no autoplay on the page)
+* Short-form 9:16, 1:1, or 4:5 tiles (no autoplay on the page)
 * Fullscreen overlay player opens on click, starting at the chosen video
 * Vertical swipe, scroll, and keyboard navigation; close with Esc or the X button
 * Seekable progress bar; Space or K to play/pause
@@ -44,9 +46,9 @@ VertiFeed adds two Gutenberg blocks for creating vertical swipe video galleries 
 
 Any format supported by the WordPress Media Library and the visitor's browser (typically MP4 and WebM).
 
-= Can I use YouTube or Vimeo videos? =
+= Can I use YouTube, Vimeo, TikTok, or YouTube Shorts? =
 
-Not in v1. VertiFeed currently supports self-hosted Media Library videos only.
+No. VertiFeed plays self-hosted Media Library videos only (typically MP4 and WebM). It does not embed TikTok, Instagram, or YouTube. If you want a short-form vertical swipe gallery using your own files, that is what this plugin does.
 
 = How do I link to a specific video? =
 
@@ -68,6 +70,9 @@ This plugin is built with `@wordpress/scripts`. To regenerate the compiled files
 2. Fullscreen vertical swipe player opens over the gallery on thumbnail click.
 
 == Changelog ==
+
+= 1.1.1 =
+* Confirmed compatibility with WordPress 7.2.
 
 = 1.1.0 =
 * Lazy-load overlay videos so only the active video and its neighbors fetch.
