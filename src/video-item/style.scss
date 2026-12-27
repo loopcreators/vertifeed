@@ -30,7 +30,7 @@
 	width: 100%;
 	height: 100%;
 	max-height: 100%;
-	object-fit: contain;
+	object-fit: cover;
 	display: block;
 	z-index: 1;
 }
@@ -43,8 +43,9 @@
 	background:
 		linear-gradient(
 			to top,
-			rgba(0, 0, 0, 0.65) 0%,
-			rgba(0, 0, 0, 0) 28%
+			rgba(0, 0, 0, 0.78) 0%,
+			rgba(0, 0, 0, 0.32) 24%,
+			rgba(0, 0, 0, 0) 48%
 		),
 		linear-gradient(
 			to bottom,
@@ -53,29 +54,42 @@
 		);
 }
 
-.vertifeed__meta {
+.vertifeed__bottom {
 	position: absolute;
 	left: 16px;
 	right: 16px;
 	bottom: 24px;
-	z-index: 4;
+	z-index: 6;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	pointer-events: none;
+
+	> * {
+		pointer-events: auto;
+	}
+}
+
+.vertifeed__meta {
 	color: #fff;
 	text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+	pointer-events: none;
 }
 
 .vertifeed__title {
-	margin: 0 0 6px;
-	font-size: 16px;
+	margin: 0 0 4px;
+	font-size: 17px;
 	font-weight: 700;
-	line-height: 1.3;
+	letter-spacing: -0.015em;
+	line-height: 1.25;
 	color: #fff;
 }
 
 .vertifeed__desc {
 	margin: 0;
-	font-size: 14px;
-	line-height: 1.4;
-	color: rgba(255, 255, 255, 0.92);
+	font-size: 13.5px;
+	line-height: 1.45;
+	color: rgba(255, 255, 255, 0.86);
 	display: -webkit-box;
 	-webkit-line-clamp: 2;
 	-webkit-box-orient: vertical;

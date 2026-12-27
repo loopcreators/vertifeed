@@ -21,19 +21,29 @@ export interface VideoItemAttributes {
 	title: string;
 	caption: string;
 	posterId: number;
+	captionsId: number;
+	captionsLang: string;
+	captionsLabel: string;
 	// Satisfies the `Record<string, unknown>` constraint on BlockEditProps.
 	[ key: string ]: unknown;
 }
 
 export interface GalleryAttributes {
+	layout: 'grid' | 'carousel';
 	columns: number;
+	columnsTablet: number;
+	columnsMobile: number;
 	gap: number;
 	tileAspectRatio: string;
 	tileAlignment: string;
+	tileRadius: number;
+	showTileTitle: boolean;
+	hoverPreview: boolean;
 	autoplay: boolean;
 	loopFeed: boolean;
 	showProgress: boolean;
 	showMuteToggle: boolean;
+	showShare: boolean;
 	showBranding: boolean;
 	feedId: string;
 	// Satisfies the `Record<string, unknown>` constraint on BlockEditProps.

@@ -4,7 +4,7 @@ Tags: video, gallery, gutenberg, vertical, swipe
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,16 +22,18 @@ This is not a TikTok, Instagram, or YouTube embed. Videos stay on your site. Use
 
 = Features =
 
-* Short-form 9:16, 1:1, or 4:5 tiles (no autoplay on the page)
+* Grid and horizontal scroll-snap carousel layouts
+* Responsive columns for desktop, tablet, and mobile
+* Short-form 9:16, 1:1, or 4:5 tiles with configurable corner radius, optional tile titles, and desktop hover previews
 * Fullscreen overlay player opens on click, starting at the chosen video
-* Vertical swipe, scroll, and keyboard navigation; close with Esc or the X button
-* Seekable progress bar; Space or K to play/pause
-* Shareable deep links to a specific video
+* Smooth vertical swipe, scroll, desktop arrow buttons, and keyboard navigation with seamless loop animation
+* Seekable progress bar; Space or K to play/pause, M to mute, Esc to close, full modal focus trap
+* WebVTT captions/subtitles support with CC toggle
+* Share button (native mobile share sheet + copyable deep links to a specific video)
 * Self-hosted videos from the WordPress Media Library
 * Muted autoplay inside the overlay with tap-to-play/pause
 * Optional title and description overlay per video
-* Configurable columns, gap, aspect ratio, loop, progress bar, and mute toggle
-* Built with the WordPress Interactivity API and block.json
+* Built with the WordPress Interactivity API and block.json, with PHP/JS extensibility hooks
 
 == Installation ==
 
@@ -70,6 +72,17 @@ This plugin is built with `@wordpress/scripts`. To regenerate the compiled files
 2. Fullscreen vertical swipe player opens over the gallery on thumbnail click.
 
 == Changelog ==
+
+= 1.2.0 =
+* Added horizontal scroll-snap Carousel layout alongside Grid layout.
+* Added responsive column controls for desktop, tablet, and mobile.
+* Added tile corner radius, optional tile title bar, and desktop hover video preview.
+* Added WebVTT captions/subtitles support with an accessible CC toggle and custom cue overlay.
+* Added Share button (native Web Share API on mobile, copy deep link with toast on desktop).
+* Added desktop Previous/Next navigation buttons, modal focus trap, and smooth directional wrap-around loop animation.
+* Improved player UI with full-bleed 9:16 framing, unified bottom overlay stacking, and refined frosted-glass controls.
+* Fixed focus-scroll jump when clicking the bottom seek bar.
+* Added extensibility hooks (PHP filters/actions, Gutenberg SlotFills, CSS custom properties, and frontend CustomEvents).
 
 = 1.1.1 =
 * Confirmed compatibility with WordPress 7.2.

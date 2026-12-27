@@ -1,7 +1,7 @@
 .vertifeed__item--editor {
 	min-height: 120px;
 	border: 1px dashed #ccc;
-	border-radius: 8px;
+	border-radius: var(--vf-radius, 8px);
 	overflow: hidden;
 	aspect-ratio: var(--vf-tile-aspect, 9 / 16);
 

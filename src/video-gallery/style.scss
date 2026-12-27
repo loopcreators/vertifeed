@@ -1,10 +1,20 @@
 .vertifeed__feed {
 	--vf-columns: 3;
+	--vf-columns-tablet: min(var(--vf-columns), 3);
+	--vf-columns-mobile: min(var(--vf-columns), 2);
 	--vf-effective-columns: var(--vf-columns);
 	--vf-gap: 8px;
 	--vf-tile-aspect: 9 / 16;
+	--vf-radius: 8px;
+	--vf-accent: #fff;
+	--vf-overlay-bg: #000;
 	--vertifeed-max-width: 430px;
 
+	width: 100%;
+}
+
+.vertifeed__carousel-wrap {
+	position: relative;
 	width: 100%;
 }
 
@@ -25,6 +35,61 @@
 	&--align-right {
 		justify-content: flex-end;
 	}
+
+	&--carousel {
+		flex-wrap: nowrap;
+		justify-content: flex-start;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
+
+		&::-webkit-scrollbar {
+			display: none;
+		}
+
+		.vertifeed__tile {
+			scroll-snap-align: start;
+		}
+	}
+}
+
+.vertifeed__carousel-btn {
+	position: absolute;
+	top: 50%;
+	transform: translateY(-50%);
+	z-index: 5;
+	width: 38px;
+	height: 38px;
+	border: none;
+	border-radius: 50%;
+	background: rgba(0, 0, 0, 0.58);
+	color: #fff;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	backdrop-filter: blur(6px);
+	transition: background 0.2s, transform 0.2s;
+
+	&--prev {
+		left: 8px;
+	}
+
+	&--next {
+		right: 8px;
+	}
+
+	&:hover,
+	&:focus-visible {
+		background: rgba(0, 0, 0, 0.8);
+		outline: 2px solid var(--vf-accent);
+		outline-offset: 2px;
+	}
+
+	@media (hover: none) {
+		display: none;
+	}
 }
 
 .vertifeed__tile {
@@ -41,7 +106,7 @@
 	);
 	padding: 0;
 	border: none;
-	border-radius: 8px;
+	border-radius: var(--vf-radius);
 	overflow: hidden;
 	cursor: pointer;
 	aspect-ratio: var(--vf-tile-aspect);
@@ -52,8 +117,16 @@
 	&:focus {
 		transform: scale(1.02);
 		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-		outline: 2px solid #fff;
+		outline: 2px solid var(--vf-accent);
 		outline-offset: 2px;
+	}
+
+	&.is-hover-playing .vertifeed__tile-hover-video {
+		opacity: 1;
+	}
+
+	&.is-hover-playing .vertifeed__play-icon {
+		opacity: 0;
 	}
 }
 
@@ -63,6 +136,41 @@
 	object-fit: cover;
 	display: block;
 	pointer-events: none;
+}
+
+.vertifeed__tile-hover-video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.2s ease;
+}
+
+.vertifeed__tile-title {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	z-index: 2;
+	padding: 24px 10px 10px;
+	background: linear-gradient(
+		to top,
+		rgba(0, 0, 0, 0.72) 0%,
+		rgba(0, 0, 0, 0) 100%
+	);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-align: left;
+	pointer-events: none;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
 
 .vertifeed__play-icon {
@@ -76,6 +184,7 @@
 	background: rgba(0, 0, 0, 0.55);
 	backdrop-filter: blur(4px);
 	pointer-events: none;
+	transition: opacity 0.2s ease;
 
 	&::after {
 		content: '';
@@ -95,16 +204,17 @@
 	left: 50%;
 	z-index: 8;
 	transform: translate(-50%, -50%);
-	width: 64px;
-	height: 64px;
+	width: 56px;
+	height: 56px;
+	border: 1px solid rgba(255, 255, 255, 0.2);
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.55);
+	background: rgba(0, 0, 0, 0.42);
 	color: #fff;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	pointer-events: none;
-	backdrop-filter: blur(4px);
+	backdrop-filter: blur(10px);
 
 	&[hidden] {
 		display: none !important;
@@ -119,7 +229,7 @@
 	position: fixed;
 	inset: 0;
 	z-index: 100000;
-	background: #000;
+	background: var(--vf-overlay-bg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -131,27 +241,28 @@
 
 .vertifeed__close {
 	position: absolute;
-	top: 18px;
+	top: 16px;
 	right: 16px;
 	z-index: 30;
-	width: 36px;
-	height: 36px;
-	border: none;
+	width: 38px;
+	height: 38px;
+	border: 1px solid rgba(255, 255, 255, 0.16);
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.4);
+	background: rgba(0, 0, 0, 0.38);
 	color: #fff;
 	line-height: 1;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	backdrop-filter: blur(6px);
-	transition: background 0.2s;
+	backdrop-filter: blur(12px);
+	transition: background 0.2s, transform 0.15s;
 
 	&:hover,
 	&:focus {
 		background: rgba(0, 0, 0, 0.65);
-		outline: 2px solid #fff;
+		transform: scale(1.05);
+		outline: 2px solid var(--vf-accent);
 		outline-offset: 2px;
 	}
 }
@@ -201,7 +312,8 @@
 	max-width: var(--vertifeed-max-width);
 	height: 100dvh;
 	overflow: hidden;
-	background: #000;
+	overflow: clip;
+	background: var(--vf-overlay-bg);
 }
 
 .vertifeed__track {
@@ -245,7 +357,7 @@
 	}
 
 	&:focus-visible {
-		outline: 2px solid #fff;
+		outline: 2px solid var(--vf-accent);
 		outline-offset: -2px;
 	}
 
@@ -261,36 +373,60 @@
 	z-index: 1;
 	height: 3px;
 	width: 0;
-	background: #fff;
+	background: var(--vf-accent);
 	transition: width 0.1s linear;
 	pointer-events: none;
 }
 
-.vertifeed__mute-btn {
+.vertifeed__actions {
 	position: absolute;
-	top: 16px;
-	right: 72px;
-	z-index: 10;
-	width: 40px;
-	height: 40px;
-	border: none;
+	top: 64px;
+	right: 16px;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+}
+
+.vertifeed__action-btn {
+	width: 38px;
+	height: 38px;
+	padding: 0;
+	border: 1px solid rgba(255, 255, 255, 0.16);
 	border-radius: 50%;
-	background: rgba(0, 0, 0, 0.5);
+	background: rgba(0, 0, 0, 0.38);
 	color: #fff;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 18px;
-	backdrop-filter: blur(4px);
-	transition: background 0.2s;
+	font-size: 12px;
+	font-weight: 700;
+	backdrop-filter: blur(12px);
+	transition: background 0.2s, color 0.2s, transform 0.15s;
+
+	&[hidden] {
+		display: none !important;
+	}
 
 	&:hover,
 	&:focus {
-		background: rgba(0, 0, 0, 0.7);
-		outline: 2px solid #fff;
+		background: rgba(0, 0, 0, 0.65);
+		transform: scale(1.05);
+		outline: 2px solid var(--vf-accent);
 		outline-offset: 2px;
 	}
+
+	&.is-active {
+		background: #fff;
+		color: #141414;
+		border-color: #fff;
+	}
+}
+
+.vertifeed__cc-btn {
+	letter-spacing: 0.02em;
 }
 
 .vertifeed__mute-icon {
@@ -307,39 +443,125 @@
 	}
 }
 
+.vertifeed__captions {
+	position: absolute;
+	left: 20px;
+	right: 20px;
+	bottom: 210px;
+	z-index: 15;
+	width: fit-content;
+	max-width: calc(100% - 40px);
+	margin: 0 auto;
+	padding: 8px 14px;
+	border-radius: 10px;
+	background: rgba(0, 0, 0, 0.78);
+	color: #fff;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.4;
+	text-align: center;
+	white-space: pre-line;
+	backdrop-filter: blur(8px);
+	pointer-events: none;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+
+	&[hidden] {
+		display: none !important;
+	}
+}
+
+.vertifeed__toast {
+	position: absolute;
+	left: 50%;
+	top: 20px;
+	transform: translateX(-50%);
+	z-index: 50;
+	padding: 9px 16px;
+	border: 1px solid rgba(255, 255, 255, 0.22);
+	border-radius: 999px;
+	background: rgba(16, 13, 15, 0.88);
+	color: #fff;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	backdrop-filter: blur(12px);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+	pointer-events: none;
+
+	&[hidden] {
+		display: none !important;
+	}
+}
+
+.vertifeed__desktop-nav {
+	display: none;
+}
+
 .vertifeed__nav-hint {
 	display: none;
 }
 
 @media (max-width: 1024px) {
 	.vertifeed__feed {
-		--vf-effective-columns: min(var(--vf-columns), 3);
+		--vf-effective-columns: var(--vf-columns-tablet);
 	}
 }
 
 @media (max-width: 480px) {
 	.vertifeed__feed {
-		--vf-effective-columns: min(var(--vf-columns), 2);
+		--vf-effective-columns: var(--vf-columns-mobile);
 	}
 }
 
 @media (min-width: 768px) {
+	.vertifeed__desktop-nav {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		margin-left: 16px;
+		z-index: 25;
+	}
+
+	.vertifeed__nav-btn {
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		border-radius: 50%;
+		background: rgba(255, 255, 255, 0.1);
+		color: #fff;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		backdrop-filter: blur(6px);
+		transition: background 0.2s;
+
+		&:hover,
+		&:focus-visible {
+			background: rgba(255, 255, 255, 0.22);
+			outline: 2px solid var(--vf-accent);
+			outline-offset: 2px;
+		}
+	}
+
 	.vertifeed__nav-hint {
 		display: block;
-		position: absolute;
-		bottom: 28px;
-		left: 50%;
-		transform: translateX(-50%);
+		max-width: 56px;
+		text-align: center;
 		color: rgba(255, 255, 255, 0.5);
 		font-size: 11px;
-		z-index: 5;
+		line-height: 1.3;
 		pointer-events: none;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.vertifeed__track,
-	.vertifeed__tile {
+	.vertifeed__tile,
+	.vertifeed__tile-hover-video,
+	.vertifeed__play-icon {
 		transition: none;
 	}
 }

@@ -18,6 +18,7 @@ import {
 	ToggleControl,
 	ToolbarButton,
 	Button,
+	Slot,
 } from '@wordpress/components';
 import { gallery as galleryIcon } from '@wordpress/icons';
 import { createBlock } from '@wordpress/blocks';
@@ -28,6 +29,21 @@ import type { GalleryAttributes } from '../types';
 
 const ALLOWED_BLOCKS = [ 'vertifeed/video' ];
 const TEMPLATE: [ string ][] = [ [ 'vertifeed/video' ] ];
+
+const LAYOUT_OPTIONS = [
+	{ label: __( 'Grid', 'vertifeed' ), value: 'grid' },
+	{ label: __( 'Carousel (horizontal strip)', 'vertifeed' ), value: 'carousel' },
+];
+
+const RESPONSIVE_COLUMN_OPTIONS = [
+	{ label: __( 'Auto', 'vertifeed' ), value: '0' },
+	{ label: '1', value: '1' },
+	{ label: '2', value: '2' },
+	{ label: '3', value: '3' },
+	{ label: '4', value: '4' },
+	{ label: '5', value: '5' },
+	{ label: '6', value: '6' },
+];
 
 const ASPECT_OPTIONS = [
 	{ label: __( '9:16 (vertical)', 'vertifeed' ), value: '9/16' },
@@ -82,14 +98,21 @@ export default function Edit( {
 	clientId,
 }: BlockEditProps< GalleryAttributes > ) {
 	const {
+		layout,
 		columns,
+		columnsTablet,
+		columnsMobile,
 		gap,
 		tileAspectRatio,
 		tileAlignment,
+		tileRadius,
+		showTileTitle,
+		hoverPreview,
 		autoplay,
 		loopFeed,
 		showProgress,
 		showMuteToggle,
+		showShare,
 		showBranding,
 		feedId,
 	} = attributes;
@@ -149,13 +172,18 @@ export default function Edit( {
 	};
 
 	const alignClass = `vertifeed__gallery--align-${ tileAlignment || 'left' }`;
+	const layoutClass =
+		layout === 'carousel'
+			? 'vertifeed__gallery--carousel'
+			: 'vertifeed__gallery--grid';
 
-	const blockProps = useBlockProps({
+	const blockProps = useBlockProps( {
 		className: 'vertifeed__feed vertifeed__feed--editor',
 		style: {
 			'--vf-columns': columns,
 			'--vf-gap': `${ gap }px`,
 			'--vf-tile-aspect': formatAspectRatio( tileAspectRatio ),
+			'--vf-radius': `${ tileRadius ?? 8 }px`,
 		},
 	} );
 
@@ -211,14 +239,45 @@ export default function Edit( {
 					</MediaUploadCheck>
 				</PanelBody>
 				<PanelBody title={ __( 'Gallery', 'vertifeed' ) }>
+					<SelectControl
+						label={ __( 'Layout', 'vertifeed' ) }
+						value={ layout || 'grid' }
+						options={ LAYOUT_OPTIONS }
+						onChange={ ( value: string ) =>
+							setAttributes( {
+								layout:
+									value === 'carousel' ? 'carousel' : 'grid',
+							} )
+						}
+					/>
 					<RangeControl
-						label={ __( 'Columns', 'vertifeed' ) }
+						label={ __( 'Columns (desktop)', 'vertifeed' ) }
 						value={ columns }
 						onChange={ ( value?: number ) =>
 							setAttributes( { columns: value } )
 						}
 						min={ 1 }
 						max={ 6 }
+					/>
+					<SelectControl
+						label={ __( 'Columns (tablet)', 'vertifeed' ) }
+						value={ String( columnsTablet || 0 ) }
+						options={ RESPONSIVE_COLUMN_OPTIONS }
+						onChange={ ( value: string ) =>
+							setAttributes( {
+								columnsTablet: parseInt( value, 10 ) || 0,
+							} )
+						}
+					/>
+					<SelectControl
+						label={ __( 'Columns (mobile)', 'vertifeed' ) }
+						value={ String( columnsMobile || 0 ) }
+						options={ RESPONSIVE_COLUMN_OPTIONS }
+						onChange={ ( value: string ) =>
+							setAttributes( {
+								columnsMobile: parseInt( value, 10 ) || 0,
+							} )
+						}
 					/>
 					<RangeControl
 						label={ __( 'Gap (px)', 'vertifeed' ) }
@@ -229,6 +288,15 @@ export default function Edit( {
 						min={ 0 }
 						max={ 48 }
 					/>
+					<RangeControl
+						label={ __( 'Tile corner radius (px)', 'vertifeed' ) }
+						value={ tileRadius ?? 8 }
+						onChange={ ( value?: number ) =>
+							setAttributes( { tileRadius: value ?? 8 } )
+						}
+						min={ 0 }
+						max={ 32 }
+					/>
 					<SelectControl
 						label={ __( 'Tile aspect ratio', 'vertifeed' ) }
 						value={ tileAspectRatio }
@@ -237,15 +305,35 @@ export default function Edit( {
 							setAttributes( { tileAspectRatio: value } )
 						}
 					/>
-					<SelectControl
-						label={ __( 'Gallery alignment', 'vertifeed' ) }
-						value={ tileAlignment || 'left' }
-						options={ ALIGN_OPTIONS }
-						onChange={ ( value: string ) =>
-							setAttributes( { tileAlignment: value } )
+					{ layout !== 'carousel' && (
+						<SelectControl
+							label={ __( 'Gallery alignment', 'vertifeed' ) }
+							value={ tileAlignment || 'left' }
+							options={ ALIGN_OPTIONS }
+							onChange={ ( value: string ) =>
+								setAttributes( { tileAlignment: value } )
+							}
+							help={ __(
+								'Align tiles when a row is not full.',
+								'vertifeed'
+							) }
+						/>
+					) }
+					<ToggleControl
+						label={ __( 'Show title on tile', 'vertifeed' ) }
+						checked={ !! showTileTitle }
+						onChange={ ( value: boolean ) =>
+							setAttributes( { showTileTitle: value } )
+						}
+					/>
+					<ToggleControl
+						label={ __( 'Hover video preview', 'vertifeed' ) }
+						checked={ !! hoverPreview }
+						onChange={ ( value: boolean ) =>
+							setAttributes( { hoverPreview: value } )
 						}
 						help={ __(
-							'Align tiles when a row is not full.',
+							'Play a muted preview on desktop hover.',
 							'vertifeed'
 						) }
 					/>
@@ -291,6 +379,13 @@ export default function Edit( {
 						}
 					/>
 					<ToggleControl
+						label={ __( 'Show share button', 'vertifeed' ) }
+						checked={ showShare !== false }
+						onChange={ ( value: boolean ) =>
+							setAttributes( { showShare: value } )
+						}
+					/>
+					<ToggleControl
 						label={ __( 'Show branding', 'vertifeed' ) }
 						checked={ showBranding }
 						onChange={ ( value: boolean ) =>
@@ -302,11 +397,15 @@ export default function Edit( {
 						) }
 					/>
 				</PanelBody>
+				<Slot
+					name="VertiFeedGalleryInspector"
+					fillProps={ { attributes, setAttributes, clientId } }
+				/>
 			</InspectorControls>
 
 			<div { ...blockProps }>
 				<div
-					className={ `vertifeed__gallery vertifeed__gallery--editor ${ alignClass }` }
+					className={ `vertifeed__gallery vertifeed__gallery--editor ${ layoutClass } ${ alignClass }` }
 				>
 					<InnerBlocks
 						allowedBlocks={ ALLOWED_BLOCKS }

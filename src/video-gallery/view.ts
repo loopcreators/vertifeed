@@ -16,23 +16,36 @@ const WHEEL_IDLE_MS = 120;
 const REPUSH_RATIO = 1.8;
 const MIN_WHEEL_DELTA = 6;
 const SEEK_STEP_S = 5;
+const TOAST_DURATION_MS = 2200;
+const PROGRESS_MILESTONES = [ 25, 50, 75 ];
+const FOCUSABLE_SELECTOR =
+	'button:not([disabled]):not([hidden]), a[href]:not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"]):not([hidden])';
 
 type TimerHandle = ReturnType< typeof setTimeout > | null;
 
 interface VertiFeedContext {
+	feedId: string;
 	activeIndex: number;
 	totalItems: number;
 	isOpen: boolean;
 	isMuted: boolean;
 	autoplay: boolean;
 	loopFeed: boolean;
+	showShare: boolean;
 	progressValue: number;
 	isSeeking: boolean;
 	isPaused: boolean;
+	hasCaptions: boolean;
+	captionsEnabled: boolean;
+	activeCaptionText: string;
+	toastMessage: string;
 	touchStartY: number;
 	isDragging: boolean;
 	muteLabel: string;
 	unmuteLabel: string;
+	copiedLabel: string;
+	captionsOnLabel: string;
+	captionsOffLabel: string;
 }
 
 interface OverlayElements {
@@ -54,6 +67,7 @@ interface FeedNavState {
 	wheelGestureActive: boolean;
 	wheelIdleTimer: TimerHandle;
 	lastWheelDelta: number;
+	toastTimer: TimerHandle;
 }
 
 const feedNavState = new WeakMap< HTMLElement, FeedNavState >();
@@ -71,6 +85,7 @@ function getNavState( feedRoot: HTMLElement | null ): FeedNavState | null {
 			wheelGestureActive: false,
 			wheelIdleTimer: null,
 			lastWheelDelta: 0,
+			toastTimer: null,
 		};
 		feedNavState.set( feedRoot, state );
 	}
@@ -123,6 +138,149 @@ function resetNavigationState( feedRoot: HTMLElement | null ): void {
 		clearTimeout( state.wheelIdleTimer );
 		state.wheelIdleTimer = null;
 	}
+	if ( state.toastTimer ) {
+		clearTimeout( state.toastTimer );
+		state.toastTimer = null;
+	}
+}
+
+function getVideoIdAt( feedRoot: HTMLElement | null, index: number ): number {
+	const { items } = getOverlayElements( feedRoot );
+	const item = items[ index ];
+	const raw = item?.getAttribute( 'data-vf-video-id' );
+	return raw ? parseInt( raw, 10 ) || 0 : 0;
+}
+
+function emitVertiFeedEvent(
+	feedRoot: HTMLElement | null,
+	name: string,
+	detail: Record< string, unknown >
+): void {
+	if ( ! feedRoot ) {
+		return;
+	}
+	feedRoot.dispatchEvent(
+		new CustomEvent( name, {
+			bubbles: true,
+			detail,
+		} )
+	);
+}
+
+function getFocusableElements( container: HTMLElement | null ): HTMLElement[] {
+	if ( ! container ) {
+		return [];
+	}
+	return Array.from(
+		container.querySelectorAll< HTMLElement >( FOCUSABLE_SELECTOR )
+	).filter( ( el ) => {
+		if ( el.closest( '[hidden]' ) ) {
+			return false;
+		}
+		const style = window.getComputedStyle( el );
+		return style.display !== 'none' && style.visibility !== 'hidden';
+	} );
+}
+
+function readActiveCueText( track: TextTrack ): string {
+	if ( ! track.activeCues || track.activeCues.length === 0 ) {
+		return '';
+	}
+	const parts: string[] = [];
+	for ( let i = 0; i < track.activeCues.length; i++ ) {
+		const cue = track.activeCues[ i ] as VTTCue;
+		if ( cue?.text ) {
+			parts.push( cue.text );
+		}
+	}
+	return parts.join( '\n' );
+}
+
+function syncVideoCaptions(
+	ctx: VertiFeedContext,
+	video: HTMLVideoElement | null
+): void {
+	ctx.activeCaptionText = '';
+	if ( ! video ) {
+		ctx.hasCaptions = false;
+		return;
+	}
+	const tracks = video.querySelectorAll( 'track' );
+	ctx.hasCaptions = tracks.length > 0;
+
+	for ( let i = 0; i < video.textTracks.length; i++ ) {
+		const track = video.textTracks[ i ];
+		track.oncuechange = null;
+
+		if ( i === 0 && ctx.captionsEnabled ) {
+			// 'hidden' loads & fires cuechange without drawing native bottom-clipped cues.
+			track.mode = 'hidden';
+			ctx.activeCaptionText = readActiveCueText( track );
+			track.oncuechange = () => {
+				if ( ctx.captionsEnabled ) {
+					ctx.activeCaptionText = readActiveCueText( track );
+				} else {
+					ctx.activeCaptionText = '';
+				}
+			};
+		} else {
+			track.mode = 'disabled';
+		}
+	}
+}
+
+function showToast(
+	feedRoot: HTMLElement | null,
+	ctx: VertiFeedContext,
+	message: string
+): void {
+	const state = getNavState( feedRoot );
+	ctx.toastMessage = message;
+	if ( ! state ) {
+		return;
+	}
+	if ( state.toastTimer ) {
+		clearTimeout( state.toastTimer );
+	}
+	state.toastTimer = setTimeout(
+		withScope( () => {
+			ctx.toastMessage = '';
+			state.toastTimer = null;
+		} ),
+		TOAST_DURATION_MS
+	);
+}
+
+function buildShareUrl( feedRoot: HTMLElement | null, index: number ): string {
+	const feedId = getFeedId( feedRoot );
+	const base = `${ window.location.origin }${ window.location.pathname }${ window.location.search }`;
+	return feedId ? `${ base }#vf-${ feedId }-${ index + 1 }` : window.location.href;
+}
+
+async function copyText( text: string ): Promise< boolean > {
+	if ( navigator.clipboard?.writeText ) {
+		try {
+			await navigator.clipboard.writeText( text );
+			return true;
+		} catch {
+			// Fall through to execCommand fallback.
+		}
+	}
+	const textarea = document.createElement( 'textarea' );
+	textarea.value = text;
+	textarea.setAttribute( 'readonly', '' );
+	textarea.style.position = 'fixed';
+	textarea.style.opacity = '0';
+	document.body.appendChild( textarea );
+	textarea.select();
+	let ok = false;
+	try {
+		ok = document.execCommand( 'copy' );
+	} catch {
+		ok = false;
+	}
+	document.body.removeChild( textarea );
+	return ok;
 }
 
 function getFeedRoot( element: Element | null ): HTMLElement | null {
@@ -151,6 +309,143 @@ function snapTrack( feedRoot: HTMLElement | null ): void {
 			track.style.transition = '';
 		} );
 	} );
+}
+
+function clearWrapGhost( feedRoot: HTMLElement | null ): void {
+	feedRoot
+		?.querySelectorAll( '.vertifeed__wrap-ghost' )
+		.forEach( ( el ) => el.remove() );
+}
+
+/**
+ * Smoothly animate a loop wrap (last → first or first → last) in the natural
+ * swipe direction by sliding out a snapshot of the outgoing slide while the
+ * target slide enters from the opposite edge.
+ */
+function animateWrapTransition(
+	feedRoot: HTMLElement | null,
+	outgoingItem: HTMLElement | undefined,
+	targetIndex: number,
+	direction: 1 | -1
+): void {
+	if (
+		! feedRoot ||
+		! outgoingItem ||
+		window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches ||
+		typeof Element.prototype.animate !== 'function'
+	) {
+		snapTrack( feedRoot );
+		return;
+	}
+
+	const viewport = feedRoot.querySelector< HTMLElement >(
+		'.vertifeed__viewport'
+	);
+	const track = feedRoot.querySelector< HTMLElement >( '.vertifeed__track' );
+	if ( ! viewport || ! track ) {
+		snapTrack( feedRoot );
+		return;
+	}
+
+	clearWrapGhost( feedRoot );
+
+	const ghost = document.createElement( 'div' );
+	ghost.className = 'vertifeed__item vertifeed__wrap-ghost';
+	ghost.style.position = 'absolute';
+	ghost.style.inset = '0';
+	ghost.style.zIndex = '4';
+	ghost.style.pointerEvents = 'none';
+	ghost.style.height = '100dvh';
+
+	// Capture the live video frame onto a canvas if available, else fall back to poster.
+	const srcVideo = outgoingItem.querySelector< HTMLVideoElement >(
+		'.vertifeed__video'
+	);
+	let drewFrame = false;
+	if (
+		srcVideo &&
+		srcVideo.readyState >= 2 &&
+		srcVideo.videoWidth > 0 &&
+		srcVideo.videoHeight > 0
+	) {
+		try {
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = srcVideo.videoWidth;
+			canvas.height = srcVideo.videoHeight;
+			canvas.className = 'vertifeed__video';
+			const ctx2d = canvas.getContext( '2d' );
+			if ( ctx2d ) {
+				ctx2d.drawImage( srcVideo, 0, 0, canvas.width, canvas.height );
+				ghost.appendChild( canvas );
+				drewFrame = true;
+			}
+		} catch {
+			drewFrame = false;
+		}
+	}
+
+	if ( ! drewFrame ) {
+		const poster = srcVideo?.getAttribute( 'poster' );
+		if ( poster ) {
+			const img = document.createElement( 'img' );
+			img.src = poster;
+			img.alt = '';
+			img.className = 'vertifeed__video';
+			ghost.appendChild( img );
+		}
+	}
+
+	const scrim = outgoingItem.querySelector( '.vertifeed__scrim' );
+	if ( scrim ) {
+		ghost.appendChild( scrim.cloneNode( true ) );
+	}
+	const bottom = outgoingItem.querySelector( '.vertifeed__bottom' );
+	if ( bottom ) {
+		const bottomClone = bottom.cloneNode( true ) as HTMLElement;
+		bottomClone.querySelectorAll( '*' ).forEach( ( node ) => {
+			Array.from( node.attributes ).forEach( ( attr ) => {
+				if ( attr.name.startsWith( 'data-wp-' ) ) {
+					node.removeAttribute( attr.name );
+				}
+			} );
+		} );
+		ghost.appendChild( bottomClone );
+	}
+
+	viewport.appendChild( ghost );
+
+	const duration = 350;
+	const easing = 'cubic-bezier(0.4, 0, 0.2, 1)';
+	const outY = direction > 0 ? '-100dvh' : '100dvh';
+	const inOffset = direction > 0 ? '100dvh' : '-100dvh';
+	const targetTransform = `translateY(calc(${ targetIndex } * -100dvh))`;
+	const startTransform = `translateY(calc(${ targetIndex } * -100dvh + ${ inOffset }))`;
+
+	track.style.transition = 'none';
+
+	const ghostAnim = ghost.animate(
+		[
+			{ transform: 'translateY(0)' },
+			{ transform: `translateY(${ outY })` },
+		],
+		{ duration, easing, fill: 'forwards' }
+	);
+
+	const trackAnim = track.animate(
+		[
+			{ transform: startTransform },
+			{ transform: targetTransform },
+		],
+		{ duration, easing }
+	);
+
+	const cleanup = () => {
+		ghost.remove();
+		track.style.transition = '';
+	};
+
+	ghostAnim.onfinish = cleanup;
+	trackAnim.oncancel = cleanup;
 }
 
 function getOverlayElements( feedRoot: HTMLElement | null ): OverlayElements {
@@ -353,6 +648,16 @@ const { actions } = store( 'vertifeed', {
 				? ctx.unmuteLabel || 'Unmute'
 				: ctx.muteLabel || 'Mute';
 		},
+		get captionsLabel(): string {
+			const ctx = getContext< VertiFeedContext >();
+			return ctx.captionsEnabled
+				? ctx.captionsOnLabel || 'Turn off captions'
+				: ctx.captionsOffLabel || 'Turn on captions';
+		},
+		get showCaptionText(): boolean {
+			const ctx = getContext< VertiFeedContext >();
+			return Boolean( ctx.captionsEnabled && ctx.activeCaptionText );
+		},
 		get progress(): string {
 			const ctx = getContext< VertiFeedContext >();
 			return `${ ctx.progressValue || 0 }%`;
@@ -385,11 +690,16 @@ const { actions } = store( 'vertifeed', {
 
 			if ( overlay ) {
 				overlay.removeAttribute( 'hidden' );
-				overlay.focus();
+				overlay.focus( { preventScroll: true } );
 			}
 
 			snapTrack( feedRoot );
 			actions.setActive( index );
+			emitVertiFeedEvent( feedRoot, 'vertifeed:open', {
+				feedId: getFeedId( feedRoot ),
+				index,
+				videoId: getVideoIdAt( feedRoot, index ),
+			} );
 		},
 
 		close: withSyncEvent( ( event?: Event ): void => {
@@ -397,12 +707,16 @@ const { actions } = store( 'vertifeed', {
 			const { ref } = getElement();
 			const feedRoot = getFeedRoot( ref );
 			const { videos } = getOverlayElements( feedRoot );
+			const closedIndex = ctx.activeIndex;
 
 			ctx.isOpen = false;
 			ctx.progressValue = 0;
 			ctx.isSeeking = false;
 			ctx.isPaused = true;
+			ctx.activeCaptionText = '';
+			ctx.toastMessage = '';
 			unlockBodyScroll();
+			clearWrapGhost( feedRoot );
 			resetNavigationState( feedRoot );
 			clearFeedHash( feedRoot );
 
@@ -414,6 +728,12 @@ const { actions } = store( 'vertifeed', {
 				video.onpause = null;
 			} );
 			unloadOverlayVideos( feedRoot );
+
+			emitVertiFeedEvent( feedRoot, 'vertifeed:close', {
+				feedId: getFeedId( feedRoot ),
+				index: closedIndex,
+				videoId: getVideoIdAt( feedRoot, closedIndex ),
+			} );
 
 			if ( lastFocusedTile?.focus ) {
 				lastFocusedTile.focus();
@@ -437,6 +757,150 @@ const { actions } = store( 'vertifeed', {
 				video.muted = ctx.isMuted;
 			} );
 		} ),
+
+		toggleCaptions: withSyncEvent( ( event: Event ): void => {
+			event.stopPropagation();
+			const ctx = getContext< VertiFeedContext >();
+			const { ref } = getElement();
+			const feedRoot = getFeedRoot( ref );
+			const video = getActiveVideo( feedRoot, ctx.activeIndex );
+
+			ctx.captionsEnabled = ! ctx.captionsEnabled;
+			syncVideoCaptions( ctx, video );
+		} ),
+
+		share: withSyncEvent( ( event: Event ): void => {
+			event.stopPropagation();
+			const ctx = getContext< VertiFeedContext >();
+			const { ref } = getElement();
+			const feedRoot = getFeedRoot( ref );
+			const shareBtn = event.currentTarget as HTMLElement | null;
+			const url = buildShareUrl( feedRoot, ctx.activeIndex );
+			const { items } = getOverlayElements( feedRoot );
+			const activeItem = items[ ctx.activeIndex ];
+			const title =
+				activeItem?.querySelector( '.vertifeed__title' )?.textContent ||
+				document.title;
+
+			const copyAndNotify = withScope( () => {
+				copyText( url ).then(
+					withScope( ( ok ) => {
+						if ( ok ) {
+							showToast(
+								feedRoot,
+								ctx,
+								ctx.copiedLabel || 'Link copied'
+							);
+							if ( shareBtn ) {
+								shareBtn.classList.add( 'is-active' );
+								setTimeout( () => {
+									shareBtn.classList.remove( 'is-active' );
+								}, TOAST_DURATION_MS );
+							}
+						} else {
+							showToast( feedRoot, ctx, url );
+						}
+					} )
+				);
+			} );
+
+			if (
+				typeof navigator.share === 'function' &&
+				window.matchMedia( '(pointer: coarse)' ).matches
+			) {
+				navigator
+					.share( { title, url } )
+					.catch( ( err: unknown ) => {
+						if (
+							err instanceof DOMException &&
+							err.name === 'AbortError'
+						) {
+							return;
+						}
+						copyAndNotify();
+					} );
+				return;
+			}
+
+			copyAndNotify();
+		} ),
+
+		carouselPrev( event: Event ): void {
+			event.stopPropagation();
+			const { ref } = getElement();
+			const feedRoot = getFeedRoot( ref );
+			const gallery =
+				feedRoot?.querySelector< HTMLElement >( '.vertifeed__gallery' );
+			if ( ! gallery ) {
+				return;
+			}
+			const step = Math.max( 200, Math.round( gallery.clientWidth * 0.8 ) );
+			gallery.scrollBy( { left: -step, behavior: 'smooth' } );
+		},
+
+		carouselNext( event: Event ): void {
+			event.stopPropagation();
+			const { ref } = getElement();
+			const feedRoot = getFeedRoot( ref );
+			const gallery =
+				feedRoot?.querySelector< HTMLElement >( '.vertifeed__gallery' );
+			if ( ! gallery ) {
+				return;
+			}
+			const step = Math.max( 200, Math.round( gallery.clientWidth * 0.8 ) );
+			gallery.scrollBy( { left: step, behavior: 'smooth' } );
+		},
+
+		onTileMouseEnter( event: MouseEvent ): void {
+			if (
+				window.matchMedia( '(prefers-reduced-motion: reduce)' )
+					.matches ||
+				! window.matchMedia( '(hover: hover)' ).matches
+			) {
+				return;
+			}
+			const tile = event.currentTarget as HTMLElement | null;
+			if ( ! tile ) {
+				return;
+			}
+			const hoverVideo = tile.querySelector< HTMLVideoElement >(
+				'.vertifeed__tile-hover-video'
+			);
+			const fallbackVideo = tile.querySelector< HTMLVideoElement >(
+				'.vertifeed__tile-video'
+			);
+			const video = hoverVideo || fallbackVideo;
+			if ( ! video ) {
+				return;
+			}
+			if ( hoverVideo ) {
+				const src = hoverVideo.getAttribute( 'data-hover-src' );
+				if ( src && hoverVideo.getAttribute( 'src' ) !== src ) {
+					hoverVideo.setAttribute( 'src', src );
+				}
+			}
+			video.muted = true;
+			tile.classList.add( 'is-hover-playing' );
+			video.play().catch( () => {} );
+		},
+
+		onTileMouseLeave( event: MouseEvent ): void {
+			const tile = event.currentTarget as HTMLElement | null;
+			if ( ! tile ) {
+				return;
+			}
+			tile.classList.remove( 'is-hover-playing' );
+			const video = tile.querySelector< HTMLVideoElement >(
+				'.vertifeed__tile-hover-video, .vertifeed__tile-video'
+			);
+			if ( ! video ) {
+				return;
+			}
+			video.pause();
+			if ( video.readyState > 0 ) {
+				video.currentTime = 0;
+			}
+		},
 
 		togglePlay( event: Event ): void {
 			const target = event.target as HTMLElement | null;
@@ -486,7 +950,7 @@ const { actions } = store( 'vertifeed', {
 
 			ctx.isSeeking = true;
 			slider.setPointerCapture( event.pointerId );
-			slider.focus();
+			slider.focus( { preventScroll: true } );
 			actions.seekToPointer( event );
 		} ),
 
@@ -611,6 +1075,36 @@ const { actions } = store( 'vertifeed', {
 				return;
 			}
 
+			if ( event.key === 'Tab' ) {
+				const { ref } = getElement();
+				const feedRoot = getFeedRoot( ref );
+				const { overlay } = getOverlayElements( feedRoot );
+				const focusables = getFocusableElements( overlay );
+				if ( focusables.length > 0 ) {
+					const first = focusables[ 0 ];
+					const last = focusables[ focusables.length - 1 ];
+					const active = document.activeElement as HTMLElement | null;
+
+					if ( event.shiftKey ) {
+						if (
+							active === first ||
+							active === overlay ||
+							! overlay?.contains( active )
+						) {
+							event.preventDefault();
+							last.focus();
+						}
+					} else if (
+						active === last ||
+						! overlay?.contains( active )
+					) {
+						event.preventDefault();
+						first.focus();
+					}
+				}
+				return;
+			}
+
 			const target = event.target as HTMLElement | null;
 			const tag = target?.tagName || '';
 
@@ -695,7 +1189,7 @@ const { actions } = store( 'vertifeed', {
 				lockBodyScroll();
 				if ( overlay ) {
 					overlay.removeAttribute( 'hidden' );
-					overlay.focus();
+					overlay.focus( { preventScroll: true } );
 				}
 				snapTrack( feedRoot );
 			}
@@ -721,19 +1215,19 @@ const { actions } = store( 'vertifeed', {
 			}
 
 			let nextIndex = ctx.activeIndex + 1;
-			let wrap = false;
+			let wrapDir: 0 | 1 | -1 = 0;
 
 			if ( nextIndex >= total ) {
 				if ( ctx.loopFeed ) {
 					nextIndex = 0;
-					wrap = true;
+					wrapDir = 1;
 				} else {
 					return;
 				}
 			}
 
 			lockNavigation( feedRoot );
-			actions.setActive( nextIndex, wrap );
+			actions.setActive( nextIndex, false, wrapDir );
 		},
 
 		prev(): void {
@@ -754,22 +1248,26 @@ const { actions } = store( 'vertifeed', {
 			}
 
 			let prevIndex = ctx.activeIndex - 1;
-			let wrap = false;
+			let wrapDir: 0 | 1 | -1 = 0;
 
 			if ( prevIndex < 0 ) {
 				if ( ctx.loopFeed ) {
 					prevIndex = total - 1;
-					wrap = true;
+					wrapDir = -1;
 				} else {
 					return;
 				}
 			}
 
 			lockNavigation( feedRoot );
-			actions.setActive( prevIndex, wrap );
+			actions.setActive( prevIndex, false, wrapDir );
 		},
 
-		setActive( index: number, snap = false ): void {
+		setActive(
+			index: number,
+			snap = false,
+			wrapDir: 0 | 1 | -1 = 0
+		): void {
 			const ctx = getContext< VertiFeedContext >();
 			const { ref } = getElement();
 			const feedRoot = getFeedRoot( ref );
@@ -779,7 +1277,16 @@ const { actions } = store( 'vertifeed', {
 				return;
 			}
 
-			if ( snap ) {
+			const prevIndex = ctx.activeIndex;
+
+			if ( wrapDir !== 0 ) {
+				animateWrapTransition(
+					feedRoot,
+					items[ prevIndex ],
+					index,
+					wrapDir
+				);
+			} else if ( snap ) {
 				snapTrack( feedRoot );
 			}
 
@@ -799,7 +1306,17 @@ const { actions } = store( 'vertifeed', {
 			if ( ctx.isOpen ) {
 				hydrateAround( feedRoot, index, ctx.loopFeed );
 				writeFeedHash( feedRoot, index );
+				emitVertiFeedEvent( feedRoot, 'vertifeed:slideChange', {
+					feedId: getFeedId( feedRoot ),
+					index,
+					videoId: getVideoIdAt( feedRoot, index ),
+					totalItems: items.length,
+				} );
 			}
+
+			syncVideoCaptions( ctx, videos[ index ] ?? null );
+
+			const firedMilestones = new Set< number >();
 
 			videos.forEach( ( video, i ) => {
 				video.onplay = null;
@@ -818,14 +1335,29 @@ const { actions } = store( 'vertifeed', {
 
 				video.muted = ctx.isMuted;
 
+				const videoId = getVideoIdAt( feedRoot, i );
+				const feedId = getFeedId( feedRoot );
+
 				video.onplay = () => {
 					if ( ctx.activeIndex === i ) {
 						ctx.isPaused = false;
+						emitVertiFeedEvent( feedRoot, 'vertifeed:play', {
+							feedId,
+							index: i,
+							videoId,
+						} );
 					}
 				};
 				video.onpause = () => {
 					if ( ctx.activeIndex === i ) {
 						ctx.isPaused = true;
+						emitVertiFeedEvent( feedRoot, 'vertifeed:pause', {
+							feedId,
+							index: i,
+							videoId,
+							currentTime: video.currentTime,
+							duration: video.duration || 0,
+						} );
 					}
 				};
 
@@ -841,13 +1373,36 @@ const { actions } = store( 'vertifeed', {
 						! ctx.isSeeking &&
 						video.duration
 					) {
-						ctx.progressValue =
-							( video.currentTime / video.duration ) * 100;
+						const pct = ( video.currentTime / video.duration ) * 100;
+						ctx.progressValue = pct;
+						for ( const milestone of PROGRESS_MILESTONES ) {
+							if (
+								pct >= milestone &&
+								! firedMilestones.has( milestone )
+							) {
+								firedMilestones.add( milestone );
+								emitVertiFeedEvent(
+									feedRoot,
+									'vertifeed:progress',
+									{
+										feedId,
+										index: i,
+										videoId,
+										milestone,
+									}
+								);
+							}
+						}
 					}
 				};
 
 				video.onended = () => {
 					if ( ctx.activeIndex === i ) {
+						emitVertiFeedEvent( feedRoot, 'vertifeed:complete', {
+							feedId,
+							index: i,
+							videoId,
+						} );
 						if ( ctx.loopFeed || i < items.length - 1 ) {
 							actions.next();
 						}

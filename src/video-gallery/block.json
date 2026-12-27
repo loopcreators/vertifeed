@@ -2,17 +2,29 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "vertifeed/gallery",
-	"version": "1.1.1",
+	"version": "1.2.0",
 	"title": "VertiFeed Gallery",
 	"category": "media",
 	"icon": "images-alt2",
 	"description": "Display videos as a gallery grid; open a fullscreen vertical swipe player on click.",
-	"keywords": [ "video", "vertifeed", "gallery", "swipe", "vertical", "feed" ],
+	"keywords": [ "video", "vertifeed", "gallery", "swipe", "vertical", "feed", "carousel" ],
 	"textdomain": "vertifeed",
 	"attributes": {
+		"layout": {
+			"type": "string",
+			"default": "grid"
+		},
 		"columns": {
 			"type": "number",
 			"default": 3
+		},
+		"columnsTablet": {
+			"type": "number",
+			"default": 0
+		},
+		"columnsMobile": {
+			"type": "number",
+			"default": 0
 		},
 		"gap": {
 			"type": "number",
@@ -25,6 +37,18 @@
 		"tileAlignment": {
 			"type": "string",
 			"default": "left"
+		},
+		"tileRadius": {
+			"type": "number",
+			"default": 8
+		},
+		"showTileTitle": {
+			"type": "boolean",
+			"default": false
+		},
+		"hoverPreview": {
+			"type": "boolean",
+			"default": false
 		},
 		"autoplay": {
 			"type": "boolean",
@@ -39,6 +63,10 @@
 			"default": true
 		},
 		"showMuteToggle": {
+			"type": "boolean",
+			"default": true
+		},
+		"showShare": {
 			"type": "boolean",
 			"default": true
 		},

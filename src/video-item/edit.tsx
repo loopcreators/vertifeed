@@ -17,6 +17,7 @@ import {
 	ToolbarButton,
 	Placeholder,
 	Button,
+	Slot,
 } from '@wordpress/components';
 import { video as videoIcon } from '@wordpress/icons';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -49,7 +50,15 @@ export default function Edit( {
 	setAttributes,
 	clientId,
 }: BlockEditProps< VideoItemAttributes > ) {
-	const { videoId, title, caption, posterId } = attributes;
+	const {
+		videoId,
+		title,
+		caption,
+		posterId,
+		captionsId,
+		captionsLang,
+		captionsLabel,
+	} = attributes;
 
 	const { replaceBlocks } = useDispatch( blockEditorStore ) as {
 		replaceBlocks: (
@@ -84,6 +93,20 @@ export default function Edit( {
 			);
 		},
 		[ posterId ]
+	);
+
+	const captions = useSelect(
+		( select ): WpMedia | null => {
+			if ( ! captionsId ) {
+				return null;
+			}
+			return (
+				( select( 'core' ) as {
+					getMedia: ( id: number ) => WpMedia | undefined;
+				} ).getMedia( captionsId ) ?? null
+			);
+		},
+		[ captionsId ]
 	);
 
 	const blockProps = useBlockProps( {
@@ -124,6 +147,10 @@ export default function Edit( {
 
 	const onSelectPoster = ( media: SelectedMedia ) => {
 		setAttributes( { posterId: media.id } );
+	};
+
+	const onSelectCaptions = ( media: SelectedMedia ) => {
+		setAttributes( { captionsId: media.id } );
 	};
 
 	const removeVideo = () => {
@@ -329,7 +356,7 @@ export default function Edit( {
 						}
 						help={ __(
 							'Bold heading shown over the reel.',
-													'vertifeed'
+							'vertifeed'
 						) }
 					/>
 					<TextareaControl
@@ -340,10 +367,109 @@ export default function Edit( {
 						}
 						help={ __(
 							'Short text shown under the title.',
-													'vertifeed'
+							'vertifeed'
 						) }
 					/>
 				</PanelBody>
+				{ videoId > 0 && (
+					<PanelBody
+						title={ __( 'Captions (WebVTT)', 'vertifeed' ) }
+						initialOpen={ false }
+					>
+						{ captionsId > 0 && (
+							<div className="vertifeed__selected">
+								<span className="vertifeed__selected-info">
+									<span className="vertifeed__selected-name">
+										{ captions?.title?.rendered ||
+											( captions?.source_url
+												? captions.source_url
+														.split( '/' )
+														.pop()
+												: __(
+														'Captions file',
+														'vertifeed'
+												  ) ) }
+									</span>
+									<span className="vertifeed__selected-meta">
+										{ sprintf(
+											/* translators: %d: attachment ID */
+											__( 'ID: %d', 'vertifeed' ),
+											captionsId
+										) }
+									</span>
+								</span>
+							</div>
+						) }
+						<MediaUploadCheck>
+							<MediaUpload
+								onSelect={ onSelectCaptions }
+								allowedTypes={ [ 'text/vtt' ] }
+								value={ captionsId || undefined }
+								render={ ( {
+									open,
+								}: MediaUploadRenderArgs ) => (
+									<Button
+										variant="secondary"
+										onClick={ open }
+									>
+										{ captionsId > 0
+											? __(
+													'Replace captions (.vtt)',
+													'vertifeed'
+											  )
+											: __(
+													'Select captions (.vtt)',
+													'vertifeed'
+											  ) }
+									</Button>
+								) }
+							/>
+						</MediaUploadCheck>
+						{ captionsId > 0 && (
+							<>
+								<Button
+									variant="link"
+									isDestructive
+									onClick={ () =>
+										setAttributes( { captionsId: 0 } )
+									}
+									style={ {
+										marginTop: '8px',
+										marginBottom: '12px',
+										display: 'block',
+									} }
+								>
+									{ __( 'Remove captions', 'vertifeed' ) }
+								</Button>
+								<TextControl
+									label={ __( 'Language code', 'vertifeed' ) }
+									value={ captionsLang || 'en' }
+									onChange={ ( value: string ) =>
+										setAttributes( { captionsLang: value } )
+									}
+									help={ __(
+										'BCP 47 code, e.g. en, es, fr.',
+										'vertifeed'
+									) }
+								/>
+								<TextControl
+									label={ __( 'Track label', 'vertifeed' ) }
+									value={ captionsLabel || '' }
+									onChange={ ( value: string ) =>
+										setAttributes( {
+											captionsLabel: value,
+										} )
+									}
+									placeholder={ __( 'English', 'vertifeed' ) }
+								/>
+							</>
+						) }
+					</PanelBody>
+				) }
+				<Slot
+					name="VertiFeedVideoInspector"
+					fillProps={ { attributes, setAttributes, clientId } }
+				/>
 			</InspectorControls>
 
 			<div { ...blockProps }>
